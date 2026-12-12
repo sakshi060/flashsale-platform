@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: flashsale-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: flashsale
+      POSTGRES_USER: flashsale
+      POSTGRES_PASSWORD: flashsale
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flashsale -d flashsale"]
+      interval: 5s
+      retries: 5
+
+volumes:
+  pgdata:
