@@ -1,57 +1,89 @@
 package com.sakshi.flashsale.product;
 
-import java.time.Instant;
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
-import org.springframework.http.HttpStatus;
+import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
-
-import lombok.RequiredArgsConstructor;
+import org.springframework.util.ReflectionUtils;
 
 @Service
-@RequiredArgsConstructor
 public class ProductService {
 
-    private final ProductRepository repository;
+    private static final Set<String> NON_UPDATABLE_FIELDS = Set.of("id", "createdAt");
 
-    public ProductResponse create(ProductRequest request) {
-        Product product = new Product(null, request.name(), request.description(),
-                request.price(), request.stock(), Instant.now());
-        return ProductResponse.from(repository.save(product));
+    private final ProductRepository productRepository;
+    private final ModelMapper modelMapper;
+
+    public ProductService(ProductRepository productRepository, ModelMapper modelMapper) {
+        this.productRepository = productRepository;
+        this.modelMapper = modelMapper;
     }
 
-    public List<ProductResponse> getAll() {
-        return repository.findAll().stream()
-                .map(ProductResponse::from)
+    public Optional<ProductDTO> getProductById(Long id) {
+        return productRepository.findById(id)
+                .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class));
+    }
+
+    public List<ProductDTO> getAllProducts() {
+        List<ProductEntity> productEntities = productRepository.findAll();
+        return productEntities.stream()
+                .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class))
                 .toList();
     }
 
-    public ProductResponse getById(Long id) {
-        return ProductResponse.from(findOrThrow(id));
+    public ProductDTO createNewProduct(ProductDTO inputProduct) {
+        ProductEntity toSaveEntity = modelMapper.map(inputProduct, ProductEntity.class);
+        toSaveEntity.setId(null);
+        toSaveEntity.setCreatedAt(null);
+        ProductEntity savedProductEntity = productRepository.save(toSaveEntity);
+        return modelMapper.map(savedProductEntity, ProductDTO.class);
     }
 
-    public ProductResponse update(Long id, ProductRequest request) {
-        Product product = findOrThrow(id);
-        product.setName(request.name());
-        product.setDescription(request.description());
-        product.setPrice(request.price());
-        product.setStock(request.stock());
-        return ProductResponse.from(repository.save(product));
+    public Optional<ProductDTO> updateProductById(Long productId, ProductDTO productDTO) {
+        return productRepository.findById(productId).map(existingProduct -> {
+            existingProduct.setName(productDTO.getName());
+            existingProduct.setDescription(productDTO.getDescription());
+            existingProduct.setPrice(productDTO.getPrice());
+            existingProduct.setStock(productDTO.getStock());
+            ProductEntity savedProduct = productRepository.save(existingProduct);
+            return modelMapper.map(savedProduct, ProductDTO.class);
+        });
     }
 
-    public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw notFound(id);
-        }
-        repository.deleteById(id);
+    public boolean isExistsByProductId(Long productId) {
+        return productRepository.existsById(productId);
     }
 
-    private Product findOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> notFound(id));
+    public boolean deleteProductById(Long productId) {
+        boolean exists = isExistsByProductId(productId);
+        if (!exists) return false;
+        productRepository.deleteById(productId);
+        return true;
     }
 
-    private ResponseStatusException notFound(Long id) {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Product " + id + " not found");
+    public Optional<ProductDTO> updatePartialProductById(Long productId, Map<String, Object> updates) {
+        boolean exists = isExistsByProductId(productId);
+        if (!exists) return Optional.empty();
+
+        ProductEntity productEntity = productRepository.findById(productId).get();
+        updates.forEach((fieldName, value) -> {
+            if (NON_UPDATABLE_FIELDS.contains(fieldName)) return;
+
+            Field fieldToBeUpdated = ReflectionUtils.findField(ProductEntity.class, fieldName);
+            if (fieldToBeUpdated == null) return;
+
+            fieldToBeUpdated.setAccessible(true);
+            Object convertedValue = (fieldToBeUpdated.getType() == BigDecimal.class && value != null)
+                    ? new BigDecimal(value.toString())
+                    : value;
+            ReflectionUtils.setField(fieldToBeUpdated, productEntity, convertedValue);
+        });
+        ProductEntity savedProduct = productRepository.save(productEntity);
+        return Optional.of(modelMapper.map(savedProduct, ProductDTO.class));
     }
 }
