@@ -2,7 +2,6 @@ package com.sakshi.flashsale.product;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +14,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -32,10 +33,9 @@ public class ProductController {
 
     @GetMapping(path = "/{productId}")
     public ResponseEntity<ProductDTO> getProductById(@PathVariable(name = "productId") Long id) {
-        Optional<ProductDTO> productDTO = productService.getProductById(id);
-        return productDTO
+        return productService.getProductById(id)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
     }
 
     @GetMapping
@@ -52,23 +52,17 @@ public class ProductController {
     @PutMapping(path = "/{productId}")
     public ResponseEntity<ProductDTO> updateProductById(@RequestBody @Valid ProductDTO productDTO,
                                                         @PathVariable Long productId) {
-        return productService.updateProductById(productId, productDTO)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.ok(productService.updateProductById(productId, productDTO));
     }
 
     @PatchMapping(path = "/{productId}")
     public ResponseEntity<ProductDTO> updatePartialProductById(@RequestBody Map<String, Object> updates,
                                                                @PathVariable Long productId) {
-        return productService.updatePartialProductById(productId, updates)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.ok(productService.updatePartialProductById(productId, updates));
     }
 
     @DeleteMapping(path = "/{productId}")
     public ResponseEntity<Boolean> deleteProductById(@PathVariable Long productId) {
-        boolean gotDeleted = productService.deleteProductById(productId);
-        if (gotDeleted) return ResponseEntity.ok(true);
-        return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(productService.deleteProductById(productId));
     }
 }

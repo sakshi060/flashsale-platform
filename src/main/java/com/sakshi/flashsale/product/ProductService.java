@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ReflectionUtils;
@@ -44,33 +45,24 @@ public class ProductService {
         return modelMapper.map(savedProductEntity, ProductDTO.class);
     }
 
-    public Optional<ProductDTO> updateProductById(Long productId, ProductDTO productDTO) {
-        return productRepository.findById(productId).map(existingProduct -> {
-            existingProduct.setName(productDTO.getName());
-            existingProduct.setDescription(productDTO.getDescription());
-            existingProduct.setPrice(productDTO.getPrice());
-            existingProduct.setStock(productDTO.getStock());
-            ProductEntity savedProduct = productRepository.save(existingProduct);
-            return modelMapper.map(savedProduct, ProductDTO.class);
-        });
-    }
-
-    public boolean isExistsByProductId(Long productId) {
-        return productRepository.existsById(productId);
+    public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
+        ProductEntity existingProduct = getProductEntityOrThrow(productId);
+        existingProduct.setName(productDTO.getName());
+        existingProduct.setDescription(productDTO.getDescription());
+        existingProduct.setPrice(productDTO.getPrice());
+        existingProduct.setStock(productDTO.getStock());
+        ProductEntity savedProduct = productRepository.save(existingProduct);
+        return modelMapper.map(savedProduct, ProductDTO.class);
     }
 
     public boolean deleteProductById(Long productId) {
-        boolean exists = isExistsByProductId(productId);
-        if (!exists) return false;
-        productRepository.deleteById(productId);
+        ProductEntity product = getProductEntityOrThrow(productId);
+        productRepository.delete(product);
         return true;
     }
 
-    public Optional<ProductDTO> updatePartialProductById(Long productId, Map<String, Object> updates) {
-        boolean exists = isExistsByProductId(productId);
-        if (!exists) return Optional.empty();
-
-        ProductEntity productEntity = productRepository.findById(productId).get();
+    public ProductDTO updatePartialProductById(Long productId, Map<String, Object> updates) {
+        ProductEntity productEntity = getProductEntityOrThrow(productId);
         updates.forEach((fieldName, value) -> {
             if (NON_UPDATABLE_FIELDS.contains(fieldName)) return;
 
@@ -84,6 +76,11 @@ public class ProductService {
             ReflectionUtils.setField(fieldToBeUpdated, productEntity, convertedValue);
         });
         ProductEntity savedProduct = productRepository.save(productEntity);
-        return Optional.of(modelMapper.map(savedProduct, ProductDTO.class));
+        return modelMapper.map(savedProduct, ProductDTO.class);
+    }
+
+    private ProductEntity getProductEntityOrThrow(Long productId) {
+        return productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productId));
     }
 }
