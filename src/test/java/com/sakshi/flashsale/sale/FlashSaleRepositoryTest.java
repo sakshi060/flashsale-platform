@@ -15,12 +15,13 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.sakshi.flashsale.TestcontainersConfiguration;
+import com.sakshi.flashsale.config.JpaAuditingConfig;
 import com.sakshi.flashsale.product.ProductEntity;
 import com.sakshi.flashsale.product.ProductRepository;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, JpaAuditingConfig.class})
 class FlashSaleRepositoryTest {
 
     @Autowired
@@ -35,7 +36,7 @@ class FlashSaleRepositoryTest {
     @Test
     void findLiveSales_returnsOnlyRunningSales_withProductAlreadyLoaded() {
         ProductEntity product = productRepository.save(
-                new ProductEntity(null, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null));
+                new ProductEntity(null, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500));
         Instant now = Instant.now();
 
         FlashSaleEntity liveSale = flashSaleRepository.save(sale(product, now.minusSeconds(600), now.plusSeconds(600)));
@@ -52,6 +53,6 @@ class FlashSaleRepositoryTest {
     }
 
     private FlashSaleEntity sale(ProductEntity product, Instant start, Instant end) {
-        return new FlashSaleEntity(null, product, new BigDecimal("69999.00"), start, end, 2, null);
+        return new FlashSaleEntity(null, product, new BigDecimal("69999.00"), start, end, 2);
     }
 }

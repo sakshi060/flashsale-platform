@@ -44,7 +44,7 @@ public class FlashSaleService {
         }
 
         FlashSaleEntity flashSale = new FlashSaleEntity(null, product, input.getSalePrice(),
-                input.getStartTime(), input.getEndTime(), input.getPerUserLimit(), null);
+                input.getStartTime(), input.getEndTime(), input.getPerUserLimit());
         FlashSaleEntity savedSale = flashSaleRepository.save(flashSale);
 
         InventoryEntity inventory = new InventoryEntity(null, savedSale,

@@ -36,8 +36,8 @@ class ProductServiceTest {
 
     @Test
     void createNewProduct_ignoresIdSentByClient() {
-        ProductDTO input = new ProductDTO(99L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null);
-        when(productRepository.save(any(ProductEntity.class))).thenAnswer(invocation -> {
+        ProductDTO input = new ProductDTO(99L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null, null);
+            when(productRepository.save(any(ProductEntity.class))).thenAnswer(invocation -> {
             ProductEntity entity = invocation.getArgument(0);
             assertThat(entity.getId()).isNull();
             entity.setId(1L);
@@ -62,8 +62,7 @@ class ProductServiceTest {
     @Test
     void updateProductById_whenMissing_throwsNotFoundAndSavesNothing() {
         when(productRepository.findById(99L)).thenReturn(Optional.empty());
-        ProductDTO update = new ProductDTO(null, "X", null, new BigDecimal("10.00"), 1, null);
-
+        ProductDTO update = new ProductDTO(null, "X", null, new BigDecimal("10.00"), 1, null, null);
         assertThatThrownBy(() -> productService.updateProductById(99L, update))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("99");
@@ -72,8 +71,7 @@ class ProductServiceTest {
 
     @Test
     void updatePartialProductById_ignoresIdAndConvertsPrice() {
-        ProductEntity existing = new ProductEntity(1L, "iPhone 17", "256GB",
-                new BigDecimal("79999.00"), 500, Instant.now());
+        ProductEntity existing = new ProductEntity(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500);
         when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(productRepository.save(any(ProductEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 

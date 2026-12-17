@@ -1,9 +1,8 @@
 package com.sakshi.flashsale.product;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 
-import org.hibernate.annotations.CreationTimestamp;
+import com.sakshi.flashsale.common.AuditableEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +21,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class ProductEntity {
+public class ProductEntity extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,8 +38,4 @@ public class ProductEntity {
 
     @Column(nullable = false)
     private Integer stock;
-
-    @CreationTimestamp
-    @Column(updatable = false)
-    private Instant createdAt;
 }

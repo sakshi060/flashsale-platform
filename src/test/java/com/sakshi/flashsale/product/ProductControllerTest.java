@@ -31,8 +31,7 @@ class ProductControllerTest {
     @Test
     void createNewProduct_withValidBody_returns201WrappedInApiResponse() throws Exception {
         when(productService.createNewProduct(any(ProductDTO.class)))
-                .thenReturn(new ProductDTO(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null));
-
+                .thenReturn(new ProductDTO(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null, null));
         mockMvc.perform(post("/api/v1/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

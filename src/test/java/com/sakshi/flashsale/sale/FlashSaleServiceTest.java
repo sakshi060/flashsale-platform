@@ -38,7 +38,7 @@ class FlashSaleServiceTest {
     private FlashSaleService flashSaleService;
 
     private final ProductEntity iphone = new ProductEntity(1L, "iPhone 17", "256GB",
-            new BigDecimal("79999.00"), 500, Instant.now());
+            new BigDecimal("79999.00"), 500);
 
     @Test
     void createFlashSale_whenProductMissing_throwsNotFound() {

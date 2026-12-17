@@ -37,4 +37,6 @@ public class ProductDTO {
     private Integer stock;
 
     private Instant createdAt;
+
+    private Instant updatedAt;
 }

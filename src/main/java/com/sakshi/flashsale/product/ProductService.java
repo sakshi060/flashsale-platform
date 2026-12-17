@@ -2,20 +2,28 @@ package com.sakshi.flashsale.product;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ReflectionUtils;
+
+import com.sakshi.flashsale.common.PageResponse;
+import com.sakshi.flashsale.exceptions.BadRequestException;
+import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 
 @Service
 public class ProductService {
 
-    private static final Set<String> NON_UPDATABLE_FIELDS = Set.of("id", "createdAt");
+    private static final Set<String> NON_UPDATABLE_FIELDS =
+            Set.of("id", "createdAt", "updatedAt", "createdBy", "updatedBy");
+    private static final Set<String> SORTABLE_FIELDS = Set.of("id", "name", "price", "stock", "createdAt");
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final ProductRepository productRepository;
     private final ModelMapper modelMapper;
@@ -30,17 +38,25 @@ public class ProductService {
                 .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class));
     }
 
-    public List<ProductDTO> getAllProducts() {
-        List<ProductEntity> productEntities = productRepository.findAll();
-        return productEntities.stream()
-                .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class))
-                .toList();
+    public PageResponse<ProductSummary> getAllProducts(int pageNumber, int pageSize, String sortBy, String sortDir) {
+        if (!SORTABLE_FIELDS.contains(sortBy)) {
+            throw new BadRequestException("Cannot sort by '" + sortBy + "'. Allowed: " + SORTABLE_FIELDS);
+        }
+        if (pageNumber < 0) {
+            throw new BadRequestException("Page number cannot be negative");
+        }
+        int safePageSize = Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE);
+        Sort.Direction direction = "desc".equalsIgnoreCase(sortDir) ? Sort.Direction.DESC : Sort.Direction.ASC;
+
+        Pageable pageable = PageRequest.of(pageNumber, safePageSize, Sort.by(direction, sortBy));
+        return PageResponse.from(productRepository.findAllBy(pageable));
     }
 
     public ProductDTO createNewProduct(ProductDTO inputProduct) {
         ProductEntity toSaveEntity = modelMapper.map(inputProduct, ProductEntity.class);
         toSaveEntity.setId(null);
         toSaveEntity.setCreatedAt(null);
+        toSaveEntity.setUpdatedAt(null);
         ProductEntity savedProductEntity = productRepository.save(toSaveEntity);
         return modelMapper.map(savedProductEntity, ProductDTO.class);
     }

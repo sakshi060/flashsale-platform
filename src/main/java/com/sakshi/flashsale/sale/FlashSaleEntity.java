@@ -3,8 +3,7 @@ package com.sakshi.flashsale.sale;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-import org.hibernate.annotations.CreationTimestamp;
-
+import com.sakshi.flashsale.common.AuditableEntity;
 import com.sakshi.flashsale.product.ProductEntity;
 
 import jakarta.persistence.Column;
@@ -27,7 +26,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class FlashSaleEntity {
+public class FlashSaleEntity extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,8 +47,4 @@ public class FlashSaleEntity {
 
     @Column(nullable = false)
     private Integer perUserLimit;
-
-    @CreationTimestamp
-    @Column(updatable = false)
-    private Instant createdAt;
 }
