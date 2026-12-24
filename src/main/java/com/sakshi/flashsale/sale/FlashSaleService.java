@@ -96,7 +96,7 @@ public class FlashSaleService {
         return dto;
     }
 
-    static SaleStatus statusAt(FlashSaleEntity sale, Instant now) {
+    public static SaleStatus statusAt(FlashSaleEntity sale, Instant now) {
         if (now.isBefore(sale.getStartTime())) return SaleStatus.SCHEDULED;
         if (now.isBefore(sale.getEndTime())) return SaleStatus.LIVE;
         return SaleStatus.ENDED;
