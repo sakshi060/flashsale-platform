@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.sakshi.flashsale.aspect.LogExecutionTime;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,7 @@ public class ProductService {
                 .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class));
     }
 
+    @LogExecutionTime
     public PageResponse<ProductSummary> getAllProducts(int pageNumber, int pageSize, String sortBy, String sortDir) {
         if (!SORTABLE_FIELDS.contains(sortBy)) {
             throw new BadRequestException("Cannot sort by '" + sortBy + "'. Allowed: " + SORTABLE_FIELDS);

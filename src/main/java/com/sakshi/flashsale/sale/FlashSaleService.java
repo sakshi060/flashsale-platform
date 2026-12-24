@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.sakshi.flashsale.aspect.LogExecutionTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +63,7 @@ public class FlashSaleService {
         return toDTO(inventory.getFlashSale(), inventory);
     }
 
+    @LogExecutionTime
     @Transactional(readOnly = true)
     public List<FlashSaleDTO> getLiveFlashSales() {
         Instant now = Instant.now();
