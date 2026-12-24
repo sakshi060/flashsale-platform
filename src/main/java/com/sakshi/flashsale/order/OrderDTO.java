@@ -21,4 +21,11 @@ public class OrderDTO {
     private BigDecimal totalAmount;
     private OrderStatus status;
     private Instant createdAt;
+
+    public static OrderDTO from(OrderEntity order) {
+        return new OrderDTO(order.getId(), order.getFlashSale().getId(),
+                order.getFlashSale().getProduct().getName(), order.getUserId(), order.getQuantity(),
+                order.getUnitPrice(), order.getTotalAmount(), order.getStatus(), order.getCreatedAt());
+    }
 }
+

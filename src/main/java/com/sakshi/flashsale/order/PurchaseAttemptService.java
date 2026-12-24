@@ -21,7 +21,8 @@ public class PurchaseAttemptService {
         save(request, AttemptOutcome.SUCCESS, null);
     }
 
-    // Runs in its own new transaction: committed even if the caller's transaction rolls back
+    // Called after the order transaction has finished, so it never holds a second connection.
+    // REQUIRES_NEW keeps it independent even if someone calls it inside a transaction.
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordRejection(PlaceOrderRequest request, String reason) {
         save(request, AttemptOutcome.REJECTED, reason);
