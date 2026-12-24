@@ -5,7 +5,7 @@ spring:
     password: ${DB_PASSWORD:flashsale}
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
 
 logging:
   level:
