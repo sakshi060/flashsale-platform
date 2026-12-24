@@ -31,7 +31,7 @@ public class OrderPlacementService {
 
     // One transaction: stock decrement, order row and success record commit or roll back together
     @Transactional
-    public OrderDTO placeOrder(PlaceOrderRequest request) {
+    public OrderDTO placeOrder(PlaceOrderRequest request, String idempotencyKey) {
         InventoryEntity inventory = inventoryRepository.findByFlashSaleId(request.getFlashSaleId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Flash sale not found with id: " + request.getFlashSaleId()));
@@ -47,6 +47,13 @@ public class OrderPlacementService {
             throw new ConflictException("Not enough stock left");
         }
 
+        // Re-checked under the row lock: catches a parallel retry that slipped past the early check.
+        // Throwing rolls back the stock we just took.
+        orderRepository.findWithSaleByUserIdAndIdempotencyKey(request.getUserId(), idempotencyKey)
+                .ifPresent(existing -> {
+                    throw new IdempotentReplayException(existing.getId());
+                });
+
         // Checked after taking the row lock, so parallel requests from one user can't both pass.
         // If it fails, the rollback also puts the stock back.
         long alreadyBought = orderRepository.sumQuantityByFlashSaleIdAndUserId(sale.getId(), request.getUserId());
@@ -57,7 +64,7 @@ public class OrderPlacementService {
 
         BigDecimal total = sale.getSalePrice().multiply(BigDecimal.valueOf(request.getQuantity()));
         OrderEntity order = new OrderEntity(null, sale, request.getUserId(), request.getQuantity(),
-                sale.getSalePrice(), total, OrderStatus.CONFIRMED);
+                sale.getSalePrice(), total, OrderStatus.CONFIRMED, idempotencyKey);
         OrderEntity savedOrder = orderRepository.save(order);
 
         purchaseAttemptService.recordSuccess(request);

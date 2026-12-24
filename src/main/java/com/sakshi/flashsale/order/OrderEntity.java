@@ -52,4 +52,7 @@ public class OrderEntity extends AuditableEntity {
     @Enumerated(EnumType.STRING)          // store "CONFIRMED", not 0
     @Column(nullable = false, length = 20)
     private OrderStatus status;
+
+    @Column(length = 64)
+    private String idempotencyKey;
 }

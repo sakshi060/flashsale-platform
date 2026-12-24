@@ -1,12 +1,15 @@
 package com.sakshi.flashsale.order;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,9 +18,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sakshi.flashsale.exceptions.ConflictException;
+import com.sakshi.flashsale.product.ProductEntity;
+import com.sakshi.flashsale.sale.FlashSaleEntity;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
+
+    private static final String KEY = "key-1";
 
     @Mock
     private OrderPlacementService orderPlacementService;
@@ -34,29 +41,87 @@ class OrderServiceTest {
     private final PlaceOrderRequest request = new PlaceOrderRequest(10L, 7L, 1);
 
     @Test
-    void placeOrder_whenRejected_recordsRejectionAndRethrows() {
-        when(orderPlacementService.placeOrder(request)).thenThrow(new ConflictException("Not enough stock left"));
+    void placeOrder_firstTime_placesOrderAndIsNotReplay() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
+        when(orderPlacementService.placeOrder(request, KEY)).thenReturn(new OrderDTO());
 
-        assertThatThrownBy(() -> orderService.placeOrder(request))
+        PlaceOrderResult result = orderService.placeOrder(request, KEY);
+
+        assertThat(result.replayed()).isFalse();
+        verify(purchaseAttemptService, never()).recordRejection(any(), anyString());
+    }
+
+    @Test
+    void placeOrder_retryWithSameKey_returnsOldOrderWithoutPlacing() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY))
+                .thenReturn(Optional.of(existingOrder(10L, 1)));
+
+        PlaceOrderResult result = orderService.placeOrder(request, KEY);
+
+        assertThat(result.replayed()).isTrue();
+        assertThat(result.order().getId()).isEqualTo(99L);
+        verify(orderPlacementService, never()).placeOrder(any(), anyString());
+    }
+
+    @Test
+    void placeOrder_sameKeyDifferentRequest_throwsConflict() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY))
+                .thenReturn(Optional.of(existingOrder(10L, 2)));    // earlier order had quantity 2
+
+        assertThatThrownBy(() -> orderService.placeOrder(request, KEY))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Idempotency key was already used for a different order");
+        verify(orderPlacementService, never()).placeOrder(any(), anyString());
+    }
+
+    @Test
+    void placeOrder_parallelRetryWonUnderLock_returnsWinnersOrder() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
+        when(orderPlacementService.placeOrder(request, KEY)).thenThrow(new IdempotentReplayException(99L));
+        when(orderRepository.findWithSaleById(99L)).thenReturn(Optional.of(existingOrder(10L, 1)));
+
+        PlaceOrderResult result = orderService.placeOrder(request, KEY);
+
+        assertThat(result.replayed()).isTrue();
+        assertThat(result.order().getId()).isEqualTo(99L);
+        verify(purchaseAttemptService, never()).recordRejection(any(), anyString());
+    }
+
+    @Test
+    void placeOrder_whenRejected_recordsRejectionAndRethrows() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
+        when(orderPlacementService.placeOrder(request, KEY))
+                .thenThrow(new ConflictException("Not enough stock left"));
+
+        assertThatThrownBy(() -> orderService.placeOrder(request, KEY))
                 .isInstanceOf(ConflictException.class);
         verify(purchaseAttemptService).recordRejection(request, "Not enough stock left");
     }
 
     @Test
-    void placeOrder_whenSuccessful_recordsNoRejection() {
-        when(orderPlacementService.placeOrder(request)).thenReturn(new OrderDTO());
+    void placeOrder_whenUnexpectedError_doesNotRecordItAsRejection() {
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
+        when(orderPlacementService.placeOrder(request, KEY)).thenThrow(new IllegalStateException("db down"));
 
-        orderService.placeOrder(request);
-
+        assertThatThrownBy(() -> orderService.placeOrder(request, KEY))
+                .isInstanceOf(IllegalStateException.class);
         verify(purchaseAttemptService, never()).recordRejection(any(), anyString());
     }
 
-    @Test
-    void placeOrder_whenUnexpectedError_doesNotRecordItAsRejection() {
-        when(orderPlacementService.placeOrder(request)).thenThrow(new IllegalStateException("db down"));
+    // An order as the repository would return it: sale and product already loaded
+    private OrderEntity existingOrder(Long flashSaleId, int quantity) {
+        ProductEntity product = new ProductEntity(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500);
+        FlashSaleEntity sale = new FlashSaleEntity();
+        sale.setId(flashSaleId);
+        sale.setProduct(product);
 
-        assertThatThrownBy(() -> orderService.placeOrder(request))
-                .isInstanceOf(IllegalStateException.class);
-        verify(purchaseAttemptService, never()).recordRejection(eq(request), anyString());
+        OrderEntity order = new OrderEntity();
+        order.setId(99L);
+        order.setFlashSale(sale);
+        order.setUserId(7L);
+        order.setQuantity(quantity);
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setIdempotencyKey(KEY);
+        return order;
     }
 }

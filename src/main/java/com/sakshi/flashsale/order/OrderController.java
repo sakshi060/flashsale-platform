@@ -6,11 +6,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping(path = "/api/v1/orders")
@@ -24,8 +27,14 @@ public class OrderController {
     }
 
     @PostMapping
-    public ResponseEntity<OrderDTO> placeOrder(@RequestBody @Valid PlaceOrderRequest request) {
-        return new ResponseEntity<>(orderService.placeOrder(request), HttpStatus.CREATED);
+    public ResponseEntity<OrderDTO> placeOrder(
+            @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 64) String idempotencyKey,
+            @RequestBody @Valid PlaceOrderRequest request) {
+        PlaceOrderResult result = orderService.placeOrder(request, idempotencyKey);
+        HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status)
+                .header("Idempotent-Replayed", String.valueOf(result.replayed()))
+                .body(result.order());
     }
 
     @GetMapping(path = "/{orderId}")

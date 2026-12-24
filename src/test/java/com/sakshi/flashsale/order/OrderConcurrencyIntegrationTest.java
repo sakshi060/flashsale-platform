@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Queue;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -52,35 +53,56 @@ class OrderConcurrencyIntegrationTest {
     void fiftyBuyersForFiveUnits_exactlyFiveWin_noOversell() throws InterruptedException {
         Long saleId = createLiveSale(5, 1);
 
-        ConcurrencyResult result = runConcurrently(50, i -> new PlaceOrderRequest(saleId, (long) i + 1, 1));
+        ConcurrencyResult result = runConcurrently(50,
+                i -> new PlaceOrderRequest(saleId, (long) i + 1, 1),
+                i -> UUID.randomUUID().toString());
 
         assertThat(result.unexpected()).isEmpty();
-        assertThat(result.successes()).isEqualTo(5);
+        assertThat(result.created()).isEqualTo(5);
         assertThat(result.conflicts()).isEqualTo(45);
         assertThat(inventoryRepository.findByFlashSaleId(saleId).orElseThrow().getAvailableQuantity()).isZero();
         assertThat(orderRepository.countByFlashSaleId(saleId)).isEqualTo(5);
     }
 
     @Test
-    void oneUserFiringTenRequests_getsOnlyHisLimit() throws InterruptedException {
+    void oneUserFiringTenDifferentClicks_getsOnlyHisLimit() throws InterruptedException {
         Long saleId = createLiveSale(100, 2);
 
-        ConcurrencyResult result = runConcurrently(10, i -> new PlaceOrderRequest(saleId, 42L, 1));
+        ConcurrencyResult result = runConcurrently(10,
+                i -> new PlaceOrderRequest(saleId, 42L, 1),
+                i -> UUID.randomUUID().toString());          // ten separate clicks: ten keys
 
         assertThat(result.unexpected()).isEmpty();
-        assertThat(result.successes()).isEqualTo(2);
+        assertThat(result.created()).isEqualTo(2);
         assertThat(result.conflicts()).isEqualTo(8);
         assertThat(inventoryRepository.findByFlashSaleId(saleId).orElseThrow().getAvailableQuantity()).isEqualTo(98);
         assertThat(orderRepository.countByFlashSaleId(saleId)).isEqualTo(2);
     }
 
+    @Test
+    void tenParallelRetriesOfOneClick_createExactlyOneOrder() throws InterruptedException {
+        Long saleId = createLiveSale(100, 5);
+        String sameKey = UUID.randomUUID().toString();
+
+        ConcurrencyResult result = runConcurrently(10,
+                i -> new PlaceOrderRequest(saleId, 77L, 1),
+                i -> sameKey);                                // one click retried ten times
+
+        assertThat(result.unexpected()).isEmpty();
+        assertThat(result.created()).isEqualTo(1);
+        assertThat(result.replayed()).isEqualTo(9);
+        assertThat(inventoryRepository.findByFlashSaleId(saleId).orElseThrow().getAvailableQuantity()).isEqualTo(99);
+        assertThat(orderRepository.countByFlashSaleId(saleId)).isEqualTo(1);
+    }
+
     // Starts all requests at the same instant and counts how each one ended
-    private ConcurrencyResult runConcurrently(int threads, IntFunction<PlaceOrderRequest> requestFor)
-            throws InterruptedException {
+    private ConcurrencyResult runConcurrently(int threads, IntFunction<PlaceOrderRequest> requestFor,
+                                              IntFunction<String> keyFor) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);     // every thread is waiting at the gate
         CountDownLatch start = new CountDownLatch(1);           // the gate itself
-        AtomicInteger successes = new AtomicInteger();
+        AtomicInteger created = new AtomicInteger();
+        AtomicInteger replayed = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
         Queue<Throwable> unexpected = new ConcurrentLinkedQueue<>();
 
@@ -90,8 +112,12 @@ class OrderConcurrencyIntegrationTest {
                 ready.countDown();
                 try {
                     start.await();
-                    orderService.placeOrder(requestFor.apply(index));
-                    successes.incrementAndGet();
+                    PlaceOrderResult result = orderService.placeOrder(requestFor.apply(index), keyFor.apply(index));
+                    if (result.replayed()) {
+                        replayed.incrementAndGet();
+                    } else {
+                        created.incrementAndGet();
+                    }
                 } catch (ConflictException exception) {
                     conflicts.incrementAndGet();
                 } catch (Throwable throwable) {
@@ -105,7 +131,7 @@ class OrderConcurrencyIntegrationTest {
         pool.shutdown();
         assertThat(pool.awaitTermination(90, TimeUnit.SECONDS)).isTrue();
 
-        return new ConcurrencyResult(successes.get(), conflicts.get(), List.copyOf(unexpected));
+        return new ConcurrencyResult(created.get(), replayed.get(), conflicts.get(), List.copyOf(unexpected));
     }
 
     private Long createLiveSale(int quantity, int perUserLimit) {
@@ -125,6 +151,6 @@ class OrderConcurrencyIntegrationTest {
         return flashSaleService.createFlashSale(input).getId();
     }
 
-    private record ConcurrencyResult(int successes, int conflicts, List<Throwable> unexpected) {
+    private record ConcurrencyResult(int created, int replayed, int conflicts, List<Throwable> unexpected) {
     }
 }

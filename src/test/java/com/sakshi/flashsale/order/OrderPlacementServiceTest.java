@@ -29,6 +29,8 @@ import com.sakshi.flashsale.sale.InventoryRepository;
 @ExtendWith(MockitoExtension.class)
 class OrderPlacementServiceTest {
 
+    private static final String KEY = "key-1";
+
     @Mock
     private OrderRepository orderRepository;
 
@@ -48,14 +50,32 @@ class OrderPlacementServiceTest {
     void placeOrder_whenLive_takesStockSavesOrderAndRecordsSuccess() {
         when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(liveSale())));
         when(inventoryRepository.decrementStock(10L, 2)).thenReturn(1);
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
         when(orderRepository.sumQuantityByFlashSaleIdAndUserId(10L, 7L)).thenReturn(0L);
         when(orderRepository.save(any(OrderEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        OrderDTO result = orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 2));
+        OrderDTO result = orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 2), KEY);
 
         assertThat(result.getTotalAmount()).isEqualByComparingTo("139998.00");
         assertThat(result.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         verify(purchaseAttemptService).recordSuccess(any());
+    }
+
+    @Test
+    void placeOrder_savesTheIdempotencyKeyOnTheOrder() {
+        when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(liveSale())));
+        when(inventoryRepository.decrementStock(10L, 1)).thenReturn(1);
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
+        when(orderRepository.sumQuantityByFlashSaleIdAndUserId(10L, 7L)).thenReturn(0L);
+        when(orderRepository.save(any(OrderEntity.class))).thenAnswer(invocation -> {
+            OrderEntity order = invocation.getArgument(0);
+            assertThat(order.getIdempotencyKey()).isEqualTo(KEY);     // checked at the moment of saving
+            return order;
+        });
+
+        orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1), KEY);
+
+        verify(orderRepository).save(any(OrderEntity.class));
     }
 
     @Test
@@ -64,7 +84,7 @@ class OrderPlacementServiceTest {
         upcoming.setStartTime(Instant.now().plus(Duration.ofHours(1)));
         when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(upcoming)));
 
-        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1)))
+        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1), KEY))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Flash sale is not live");
         verify(inventoryRepository, never()).decrementStock(anyLong(), anyInt());
@@ -76,9 +96,22 @@ class OrderPlacementServiceTest {
         when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(liveSale())));
         when(inventoryRepository.decrementStock(10L, 2)).thenReturn(0);
 
-        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 2)))
+        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 2), KEY))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Not enough stock left");
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void placeOrder_whenParallelRetryAlreadyWon_throwsReplayAfterTakingLock() {
+        OrderEntity existing = new OrderEntity();
+        existing.setId(99L);
+        when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(liveSale())));
+        when(inventoryRepository.decrementStock(10L, 1)).thenReturn(1);
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1), KEY))
+                .isInstanceOf(IdempotentReplayException.class);
         verify(orderRepository, never()).save(any());
     }
 
@@ -86,9 +119,10 @@ class OrderPlacementServiceTest {
     void placeOrder_whenOverPerUserLimit_throwsConflict() {
         when(inventoryRepository.findByFlashSaleId(10L)).thenReturn(Optional.of(inventoryFor(liveSale())));
         when(inventoryRepository.decrementStock(10L, 1)).thenReturn(1);
+        when(orderRepository.findWithSaleByUserIdAndIdempotencyKey(7L, KEY)).thenReturn(Optional.empty());
         when(orderRepository.sumQuantityByFlashSaleIdAndUserId(10L, 7L)).thenReturn(2L);
 
-        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1)))
+        assertThatThrownBy(() -> orderPlacementService.placeOrder(new PlaceOrderRequest(10L, 7L, 1), KEY))
                 .isInstanceOf(ConflictException.class);
         verify(orderRepository, never()).save(any());
     }

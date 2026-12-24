@@ -15,6 +15,10 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
     @EntityGraph(attributePaths = {"flashSale", "flashSale.product"})
     Optional<OrderEntity> findWithSaleById(Long id);
 
+    // Used to detect a retry: same user, same key
+    @EntityGraph(attributePaths = {"flashSale", "flashSale.product"})
+    Optional<OrderEntity> findWithSaleByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
+
     // How many units this user has already bought in this sale (0 if none)
     @Query("select coalesce(sum(o.quantity), 0L) from OrderEntity o "
             + "where o.flashSale.id = :flashSaleId and o.userId = :userId")

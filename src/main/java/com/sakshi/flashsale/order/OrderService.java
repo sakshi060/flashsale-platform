@@ -1,5 +1,7 @@
 package com.sakshi.flashsale.order;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,9 +25,20 @@ public class OrderService {
 
     // Deliberately NOT @Transactional: the order transaction must finish and return its
     // connection to the pool before the rejection is recorded
-    public OrderDTO placeOrder(PlaceOrderRequest request) {
+    public PlaceOrderResult placeOrder(PlaceOrderRequest request, String idempotencyKey) {
+        // Layer 1: a normal retry after the first request finished; no stock or lock touched
+        Optional<OrderEntity> previous =
+                orderRepository.findWithSaleByUserIdAndIdempotencyKey(request.getUserId(), idempotencyKey);
+        if (previous.isPresent()) {
+            return replay(previous.get(), request);
+        }
+
         try {
-            return orderPlacementService.placeOrder(request);
+            return new PlaceOrderResult(orderPlacementService.placeOrder(request, idempotencyKey), false);
+        } catch (IdempotentReplayException exception) {
+            // Layer 2 fired: a parallel retry won; return its order
+            OrderEntity existing = orderRepository.findWithSaleById(exception.getOrderId()).orElseThrow();
+            return replay(existing, request);
         } catch (ConflictException | ResourceNotFoundException exception) {
             purchaseAttemptService.recordRejection(request, exception.getMessage());
             throw exception;
@@ -37,5 +50,15 @@ public class OrderService {
         OrderEntity order = orderRepository.findWithSaleById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
         return OrderDTO.from(order);
+    }
+
+    // Same key must mean the same request; otherwise the client reused a key by mistake
+    private PlaceOrderResult replay(OrderEntity order, PlaceOrderRequest request) {
+        boolean sameRequest = order.getFlashSale().getId().equals(request.getFlashSaleId())
+                && order.getQuantity().equals(request.getQuantity());
+        if (!sameRequest) {
+            throw new ConflictException("Idempotency key was already used for a different order");
+        }
+        return new PlaceOrderResult(OrderDTO.from(order), true);
     }
 }
