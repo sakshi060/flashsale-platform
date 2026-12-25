@@ -15,12 +15,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
+import com.sakshi.flashsale.TestUsers;
 import com.sakshi.flashsale.TestcontainersConfiguration;
 import com.sakshi.flashsale.exceptions.ConflictException;
 import com.sakshi.flashsale.product.ProductEntity;
@@ -28,6 +30,7 @@ import com.sakshi.flashsale.product.ProductRepository;
 import com.sakshi.flashsale.sale.FlashSaleDTO;
 import com.sakshi.flashsale.sale.FlashSaleService;
 import com.sakshi.flashsale.sale.InventoryRepository;
+import com.sakshi.flashsale.user.UserRepository;
 
 // No @Transactional: every thread must run its own real transaction
 @SpringBootTest
@@ -49,12 +52,17 @@ class OrderConcurrencyIntegrationTest {
     @Autowired
     private InventoryRepository inventoryRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     void fiftyBuyersForFiveUnits_exactlyFiveWin_noOversell() throws InterruptedException {
         Long saleId = createLiveSale(5, 1);
+        // Users are created before the gate opens, so creating them is not part of the race
+        List<Long> buyers = IntStream.range(0, 50).mapToObj(i -> TestUsers.create(userRepository)).toList();
 
         ConcurrencyResult result = runConcurrently(50,
-                i -> new PlaceOrderRequest(saleId, (long) i + 1, 1),
+                i -> new PlaceOrderRequest(saleId, buyers.get(i), 1),
                 i -> UUID.randomUUID().toString());
 
         assertThat(result.unexpected()).isEmpty();
@@ -67,9 +75,10 @@ class OrderConcurrencyIntegrationTest {
     @Test
     void oneUserFiringTenDifferentClicks_getsOnlyHisLimit() throws InterruptedException {
         Long saleId = createLiveSale(100, 2);
+        Long buyer = TestUsers.create(userRepository);
 
         ConcurrencyResult result = runConcurrently(10,
-                i -> new PlaceOrderRequest(saleId, 42L, 1),
+                i -> new PlaceOrderRequest(saleId, buyer, 1),
                 i -> UUID.randomUUID().toString());          // ten separate clicks: ten keys
 
         assertThat(result.unexpected()).isEmpty();
@@ -82,10 +91,11 @@ class OrderConcurrencyIntegrationTest {
     @Test
     void tenParallelRetriesOfOneClick_createExactlyOneOrder() throws InterruptedException {
         Long saleId = createLiveSale(100, 5);
+        Long buyer = TestUsers.create(userRepository);
         String sameKey = UUID.randomUUID().toString();
 
         ConcurrencyResult result = runConcurrently(10,
-                i -> new PlaceOrderRequest(saleId, 77L, 1),
+                i -> new PlaceOrderRequest(saleId, buyer, 1),
                 i -> sameKey);                                // one click retried ten times
 
         assertThat(result.unexpected()).isEmpty();

@@ -1,6 +1,5 @@
 package com.sakshi.flashsale.config;
 
-import com.sakshi.flashsale.security.SessionProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -21,6 +20,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import com.sakshi.flashsale.security.JwtAuthFilter;
 import com.sakshi.flashsale.security.JwtProperties;
 import com.sakshi.flashsale.security.JwtTokenProvider;
+import com.sakshi.flashsale.security.SessionProperties;
 import com.sakshi.flashsale.user.UserRepository;
 
 @Configuration
@@ -44,7 +44,7 @@ public class WebSecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)            // token in a header, no session cookie
+                .csrf(AbstractHttpConfigurer::disable)            // token in a header; refresh cookie is SameSite=Strict
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)       // Basic is gone; JWT only
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -52,11 +52,11 @@ public class WebSecurityConfig {
                         // first matching rule wins, so specific rules go first
                         .requestMatchers(PUBLIC_DOCS).permitAll()
                         .requestMatchers("/actuator/health/**", "/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/flash-sales/**").permitAll()
-                        .requestMatchers("/api/v1/products/**", "/api/v1/flash-sales/**").hasRole("ADMIN")
+                        // logout-all is not here on purpose: it needs a valid access token
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/flash-sales/**").permitAll()
+                        .requestMatchers("/api/v1/products/**", "/api/v1/flash-sales/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         // no or bad login -> 401, logged in but not allowed -> 403, both in our JSON shape
