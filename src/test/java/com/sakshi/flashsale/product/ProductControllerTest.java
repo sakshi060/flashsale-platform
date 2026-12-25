@@ -33,7 +33,7 @@ class ProductControllerTest {
     private ProductService productService;
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void createNewProduct_withValidBody_returns201WrappedInApiResponse() throws Exception {
         when(productService.createNewProduct(any(ProductDTO.class)))
                 .thenReturn(new ProductDTO(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null, null));
