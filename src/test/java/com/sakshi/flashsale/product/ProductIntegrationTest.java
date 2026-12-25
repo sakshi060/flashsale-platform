@@ -27,7 +27,7 @@ class ProductIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(authorities = {"PRODUCT_WRITE", "PRODUCT_DELETE"})
     void productLifecycle_createReadDeleteThenNotFound() throws Exception {
         String responseBody = mockMvc.perform(post("/api/v1/products")
                         .contentType(MediaType.APPLICATION_JSON)

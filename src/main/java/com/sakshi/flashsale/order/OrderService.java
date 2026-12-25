@@ -2,6 +2,7 @@ package com.sakshi.flashsale.order;
 
 import java.util.Optional;
 
+import com.sakshi.flashsale.user.Permission;
 import com.sakshi.flashsale.user.UserEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,11 +47,12 @@ public class OrderService {
         }
     }
 
-    // Owners see their own orders, admins see all; anyone else gets 404, so ids can't be probed
+    // Owners see their own orders, ORDER_READ_ANY sees all; anyone else gets 404, so ids can't be probed
     @Transactional(readOnly = true)
     public OrderDTO getOrderForUser(Long orderId, UserEntity requester) {
         OrderEntity order = orderRepository.findWithSaleById(orderId)
-                .filter(found -> requester.isAdmin() || found.getUserId().equals(requester.getId()))
+                .filter(found -> requester.hasPermission(Permission.ORDER_READ_ANY)
+                        || found.getUserId().equals(requester.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
         return OrderDTO.from(order);
     }

@@ -1,5 +1,6 @@
 package com.sakshi.flashsale.user;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -47,10 +48,13 @@ public class UserEntity extends AuditableEntity implements UserDetails {
     @Column(nullable = false, length = 20)
     private Role role;
 
-    // Spring Security expects roles as authorities with a "ROLE_" prefix
+    // One authority for the role (for hasRole) plus one per permission (for hasAuthority)
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        role.getPermissions().forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission.name())));
+        return authorities;
     }
 
     @Override
@@ -84,7 +88,7 @@ public class UserEntity extends AuditableEntity implements UserDetails {
         return true;
     }
 
-    public boolean isAdmin() {
-        return role == Role.ADMIN;
+    public boolean hasPermission(Permission permission) {
+        return role.getPermissions().contains(permission);
     }
 }

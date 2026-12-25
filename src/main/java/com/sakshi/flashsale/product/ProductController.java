@@ -4,6 +4,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -49,24 +50,28 @@ public class ProductController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
     public ResponseEntity<ProductDTO> createNewProduct(@RequestBody @Valid ProductDTO inputProduct) {
         ProductDTO savedProduct = productService.createNewProduct(inputProduct);
         return new ResponseEntity<>(savedProduct, HttpStatus.CREATED);
     }
 
     @PutMapping(path = "/{productId}")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
     public ResponseEntity<ProductDTO> updateProductById(@RequestBody @Valid ProductDTO productDTO,
                                                         @PathVariable Long productId) {
         return ResponseEntity.ok(productService.updateProductById(productId, productDTO));
     }
 
     @PatchMapping(path = "/{productId}")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
     public ResponseEntity<ProductDTO> updatePartialProductById(@RequestBody Map<String, Object> updates,
                                                                @PathVariable Long productId) {
         return ResponseEntity.ok(productService.updatePartialProductById(productId, updates));
     }
 
     @DeleteMapping(path = "/{productId}")
+    @PreAuthorize("hasAuthority('PRODUCT_DELETE')")
     public ResponseEntity<Boolean> deleteProductById(@PathVariable Long productId) {
         return ResponseEntity.ok(productService.deleteProductById(productId));
     }

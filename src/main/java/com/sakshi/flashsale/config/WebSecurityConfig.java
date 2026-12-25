@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,6 +26,7 @@ import com.sakshi.flashsale.user.UserRepository;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @EnableConfigurationProperties({JwtProperties.class, SessionProperties.class})
 public class WebSecurityConfig {
 
@@ -56,7 +58,7 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/flash-sales/**").permitAll()
-                        .requestMatchers("/api/v1/products/**", "/api/v1/flash-sales/**").hasRole("ADMIN")
+                        // everything else needs a login; which permission is decided by @PreAuthorize on the method
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         // no or bad login -> 401, logged in but not allowed -> 403, both in our JSON shape
