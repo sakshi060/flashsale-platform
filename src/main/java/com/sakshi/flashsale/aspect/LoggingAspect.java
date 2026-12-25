@@ -7,6 +7,7 @@ import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
+import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -24,9 +25,15 @@ public class LoggingAspect {
     // Runs before the service method
     @Before("allServiceMethods()")
     public void beforeServiceCall(JoinPoint joinPoint) {
-        log.info("Calling {} with args {}",
-                joinPoint.getSignature().toShortString(),
-                Arrays.toString(joinPoint.getArgs()));
+        log.info("Calling {} with args {}", joinPoint.getSignature().toShortString(), describeArgs(joinPoint));
+    }
+
+    // Services that handle passwords or tokens are marked @SensitiveArgs; their arguments are never logged
+    private String describeArgs(JoinPoint joinPoint) {
+        MethodSignature signature = (MethodSignature) joinPoint.getSignature();
+        boolean sensitive = signature.getMethod().isAnnotationPresent(SensitiveArgs.class)
+                || signature.getDeclaringType().isAnnotationPresent(SensitiveArgs.class);
+        return sensitive ? "[hidden]" : Arrays.toString(joinPoint.getArgs());
     }
 
     // Runs only if the method finished without an exception

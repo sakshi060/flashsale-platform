@@ -2,6 +2,7 @@ package com.sakshi.flashsale.advice;
 
 import java.util.List;
 
+import com.sakshi.flashsale.security.InvalidRefreshTokenException;
 import io.jsonwebtoken.JwtException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -160,6 +161,16 @@ public class GlobalExceptionHandler {
         ApiError apiError = ApiError.builder()
                 .status(HttpStatus.FORBIDDEN)
                 .message("Access denied")
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    // Missing, unknown, already rotated or expired refresh token
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ApiResponse<?>> handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.UNAUTHORIZED)
+                .message(exception.getMessage())
                 .build();
         return buildErrorResponseEntity(apiError);
     }

@@ -1,5 +1,6 @@
 package com.sakshi.flashsale.user;
 
+import com.sakshi.flashsale.aspect.SensitiveArgs;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sakshi.flashsale.exceptions.ConflictException;
 
 @Service
+@SensitiveArgs
 public class UserService implements UserDetailsService {
 
     private final UserRepository userRepository;

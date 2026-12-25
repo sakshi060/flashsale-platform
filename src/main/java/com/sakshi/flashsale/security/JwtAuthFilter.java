@@ -44,7 +44,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         try {
-            Long userId = jwtTokenProvider.getUserIdFromToken(header.substring(BEARER_PREFIX.length()));
+            String token = header.substring(BEARER_PREFIX.length()).trim();
+            if (token.isEmpty()) {
+                throw new JwtException("Empty token");     // "Bearer " with nothing after it
+            }
+            Long userId = jwtTokenProvider.getUserIdFromToken(token);
             UserEntity user = userRepository.findById(userId)
                     .orElseThrow(() -> new JwtException("User no longer exists"));
 

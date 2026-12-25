@@ -11,3 +11,9 @@ server:
 
 jwt:
   access-token-ttl: 15m
+
+auth:
+  session:
+    refresh-token-ttl: 7d
+    max-per-user: 2
+    cookie-secure: true

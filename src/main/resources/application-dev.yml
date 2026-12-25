@@ -22,3 +22,7 @@ management:
 
 jwt:
   secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-bytes!}
+
+auth:
+  session:
+    cookie-secure: false      # localhost is plain http
