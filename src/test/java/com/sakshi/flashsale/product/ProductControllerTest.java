@@ -12,14 +12,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.util.Optional;
 
+import com.sakshi.flashsale.config.WebSecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(ProductController.class)
+@Import(WebSecurityConfig.class)
 class ProductControllerTest {
 
     @Autowired
@@ -29,6 +33,7 @@ class ProductControllerTest {
     private ProductService productService;
 
     @Test
+    @WithMockUser
     void createNewProduct_withValidBody_returns201WrappedInApiResponse() throws Exception {
         when(productService.createNewProduct(any(ProductDTO.class)))
                 .thenReturn(new ProductDTO(1L, "iPhone 17", "256GB", new BigDecimal("79999.00"), 500, null, null));
@@ -44,6 +49,7 @@ class ProductControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void createNewProduct_withInvalidBody_returns400WithFieldErrors() throws Exception {
         mockMvc.perform(post("/api/v1/products")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -1,7 +1,9 @@
 package com.sakshi.flashsale.order;
 
+import com.sakshi.flashsale.user.UserEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,8 +30,10 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<OrderDTO> placeOrder(
+            @AuthenticationPrincipal UserEntity currentUser,
             @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 64) String idempotencyKey,
             @RequestBody @Valid PlaceOrderRequest request) {
+        request.setUserId(currentUser.getId());          // never trust a user id sent by the client
         PlaceOrderResult result = orderService.placeOrder(request, idempotencyKey);
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status)
@@ -38,7 +42,8 @@ public class OrderController {
     }
 
     @GetMapping(path = "/{orderId}")
-    public ResponseEntity<OrderDTO> getOrderById(@PathVariable Long orderId) {
-        return ResponseEntity.ok(orderService.getOrderById(orderId));
+    public ResponseEntity<OrderDTO> getOrderById(@AuthenticationPrincipal UserEntity currentUser,
+                                                 @PathVariable Long orderId) {
+        return ResponseEntity.ok(orderService.getOrderForUser(orderId, currentUser));
     }
 }

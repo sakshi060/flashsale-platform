@@ -11,6 +11,9 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.util.Optional;
 
+import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
+import com.sakshi.flashsale.user.Role;
+import com.sakshi.flashsale.user.UserEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -123,5 +126,24 @@ class OrderServiceTest {
         order.setStatus(OrderStatus.CONFIRMED);
         order.setIdempotencyKey(KEY);
         return order;
+    }
+
+    @Test
+    void getOrderForUser_owner_seesOrder() {
+        when(orderRepository.findWithSaleById(99L)).thenReturn(Optional.of(existingOrder(10L, 1)));
+        UserEntity owner = new UserEntity(7L, "owner@test.com", "hash", "Owner", Role.USER);
+
+        OrderDTO result = orderService.getOrderForUser(99L, owner);
+
+        assertThat(result.getId()).isEqualTo(99L);
+    }
+
+    @Test
+    void getOrderForUser_otherUser_gets404NotTheOrder() {
+        when(orderRepository.findWithSaleById(99L)).thenReturn(Optional.of(existingOrder(10L, 1)));
+        UserEntity stranger = new UserEntity(8L, "stranger@test.com", "hash", "Stranger", Role.USER);
+
+        assertThatThrownBy(() -> orderService.getOrderForUser(99L, stranger))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

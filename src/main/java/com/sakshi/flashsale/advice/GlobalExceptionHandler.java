@@ -1,9 +1,8 @@
 package com.sakshi.flashsale.advice;
 
-import com.sakshi.flashsale.exceptions.BadRequestException;
-import com.sakshi.flashsale.exceptions.ConflictException;
-import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,8 +12,13 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
-import java.util.List;
+import com.sakshi.flashsale.exceptions.BadRequestException;
+import com.sakshi.flashsale.exceptions.ConflictException;
+import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
+
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestControllerAdvice
@@ -61,7 +65,22 @@ public class GlobalExceptionHandler {
                 .subErrors(errors)
                 .build();
         return buildErrorResponseEntity(apiError);
+    }
 
+    // Thrown instead of MethodArgumentNotValidException when the method also has
+    // constrained parameters (like our @NotBlank Idempotency-Key header)
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiResponse<?>> handleMethodValidation(HandlerMethodValidationException exception) {
+        List<String> errors = exception.getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .toList();
+
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.BAD_REQUEST)
+                .message("Input validation failed")
+                .subErrors(errors)
+                .build();
+        return buildErrorResponseEntity(apiError);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
