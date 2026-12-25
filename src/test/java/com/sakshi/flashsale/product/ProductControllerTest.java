@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 import com.sakshi.flashsale.config.WebSecurityConfig;
+import com.sakshi.flashsale.security.JwtTokenProvider;
+import com.sakshi.flashsale.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,6 +33,13 @@ class ProductControllerTest {
 
     @MockitoBean
     private ProductService productService;
+
+    // WebSecurityConfig needs these; the slice doesn't load them, so they are mocked
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Test
     @WithMockUser(roles = "ADMIN")

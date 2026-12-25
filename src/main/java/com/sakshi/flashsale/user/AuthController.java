@@ -12,17 +12,24 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping(path = "/api/v1/auth")
-@Tag(name = "Auth", description = "Signup now; login with JWT comes next")
+@Tag(name = "Auth", description = "Signup and login")
 public class AuthController {
 
     private final UserService userService;
+    private final AuthService authService;
 
-    public AuthController(UserService userService) {
+    public AuthController(UserService userService, AuthService authService) {
         this.userService = userService;
+        this.authService = authService;
     }
 
     @PostMapping(path = "/signup")
     public ResponseEntity<UserDTO> signup(@RequestBody @Valid SignupRequest request) {
         return new ResponseEntity<>(userService.signup(request), HttpStatus.CREATED);
+    }
+
+    @PostMapping(path = "/login")
+    public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 }

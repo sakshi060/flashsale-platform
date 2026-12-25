@@ -2,11 +2,15 @@ package com.sakshi.flashsale.advice;
 
 import java.util.List;
 
+import io.jsonwebtoken.JwtException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -116,6 +120,46 @@ public class GlobalExceptionHandler {
         ApiError apiError = ApiError.builder()
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .message("Something went wrong")
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    // Wrong email or password at login
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiResponse<?>> handleBadCredentials(BadCredentialsException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.UNAUTHORIZED)
+                .message("Invalid email or password")
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    // No token on a protected URL (sent here by the authentication entry point)
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiResponse<?>> handleAuthentication(AuthenticationException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.UNAUTHORIZED)
+                .message("Authentication required")
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    // Malformed, tampered or expired token (sent here by JwtAuthFilter)
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ApiResponse<?>> handleJwt(JwtException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.UNAUTHORIZED)
+                .message("Invalid or expired token")
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    // Logged in but the role doesn't allow it
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<?>> handleAccessDenied(AccessDeniedException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.FORBIDDEN)
+                .message("Access denied")
                 .build();
         return buildErrorResponseEntity(apiError);
     }

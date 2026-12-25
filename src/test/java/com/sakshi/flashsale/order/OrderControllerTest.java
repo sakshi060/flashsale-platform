@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sakshi.flashsale.security.JwtTokenProvider;
+import com.sakshi.flashsale.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -28,6 +30,13 @@ import com.sakshi.flashsale.user.UserEntity;
 @WebMvcTest(OrderController.class)
 @Import(WebSecurityConfig.class)
 class OrderControllerTest {
+
+    // WebSecurityConfig needs these; the slice doesn't load them, so they are mocked
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     // userId 999 in the body must be ignored; the logged-in user is 7
     private static final String BODY = """
