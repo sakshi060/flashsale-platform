@@ -9,6 +9,12 @@ spring:
     redis:
       timeout: 500ms        # if Redis is down, fail fast and fall back to the DB instead of hanging 60s
       connect-timeout: 500ms  # wait at most this long to open a connection
+  task:
+    scheduling:
+      pool:
+        size: 2                     # default is 1: one stuck job would delay every other job
+      thread-name-prefix: sched-
+
 server:
   port: 8080
 
@@ -26,9 +32,3 @@ rate-limit:
   orders:
     limit: 5          # requests allowed per user...
     window: 10s       # ...in this window
-
-  task:
-    scheduling:
-      pool:
-        size: 2                     # default is 1: one stuck job would delay every other job
-      thread-name-prefix: sched-
