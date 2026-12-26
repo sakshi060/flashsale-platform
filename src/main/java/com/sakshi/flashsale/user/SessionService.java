@@ -59,6 +59,12 @@ public class SessionService {
         sessionRepository.deleteByRefreshTokenHash(RefreshTokens.hash(rawToken));
     }
 
+    // Safe to run any number of times: a second run finds nothing left to delete
+    @Transactional
+    public int deleteExpiredSessions() {
+        return sessionRepository.deleteExpired(Instant.now());
+    }
+
     @Transactional
     public void deleteAllSessions(Long userId) {
         sessionRepository.deleteByUserId(userId);

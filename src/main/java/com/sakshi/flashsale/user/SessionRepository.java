@@ -26,6 +26,11 @@ public interface SessionRepository extends JpaRepository<SessionEntity, Long> {
             + "where s.refreshTokenHash = :oldHash and s.expiresAt > :now")
     int rotate(@Param("oldHash") String oldHash, @Param("newHash") String newHash, @Param("now") Instant now);
 
+    // One bulk DELETE; the derived deleteBy... would load every row and delete them one by one
+    @Modifying
+    @Query("delete from SessionEntity s where s.expiresAt < :now")
+    int deleteExpired(@Param("now") Instant now);
+
     long deleteByRefreshTokenHash(String refreshTokenHash);
 
     long deleteByUserId(Long userId);
