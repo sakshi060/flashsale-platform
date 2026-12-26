@@ -5,6 +5,9 @@ spring:
     default: dev
   jpa:
     open-in-view: false
+  data:
+    redis:
+      timeout: 500ms        # if Redis is down, fail fast and fall back to the DB instead of hanging 60s
 
 server:
   port: 8080

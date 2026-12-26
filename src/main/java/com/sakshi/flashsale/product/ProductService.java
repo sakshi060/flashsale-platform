@@ -6,15 +6,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import com.sakshi.flashsale.aspect.LogExecutionTime;
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ReflectionUtils;
 
+import com.sakshi.flashsale.aspect.LogExecutionTime;
 import com.sakshi.flashsale.common.PageResponse;
+import com.sakshi.flashsale.config.CacheConfig;
 import com.sakshi.flashsale.exceptions.BadRequestException;
 import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 
@@ -34,6 +37,8 @@ public class ProductService {
         this.modelMapper = modelMapper;
     }
 
+    // Cache-aside: Redis first, DB only on a miss; a missing product is not cached
+    @Cacheable(cacheNames = CacheConfig.PRODUCTS, key = "#id", unless = "#result == null")
     public Optional<ProductDTO> getProductById(Long id) {
         return productRepository.findById(id)
                 .map(productEntity -> modelMapper.map(productEntity, ProductDTO.class));
@@ -54,6 +59,7 @@ public class ProductService {
         return PageResponse.from(productRepository.findAllBy(pageable));
     }
 
+    // A new product was never in the cache, so there is nothing to evict
     public ProductDTO createNewProduct(ProductDTO inputProduct) {
         ProductEntity toSaveEntity = modelMapper.map(inputProduct, ProductEntity.class);
         toSaveEntity.setId(null);
@@ -63,6 +69,8 @@ public class ProductService {
         return modelMapper.map(savedProductEntity, ProductDTO.class);
     }
 
+    // Writes evict instead of updating the cache: two parallel updates can't leave the cache out of order
+    @CacheEvict(cacheNames = CacheConfig.PRODUCTS, key = "#productId")
     public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
         ProductEntity existingProduct = getProductEntityOrThrow(productId);
         existingProduct.setName(productDTO.getName());
@@ -73,12 +81,14 @@ public class ProductService {
         return modelMapper.map(savedProduct, ProductDTO.class);
     }
 
+    @CacheEvict(cacheNames = CacheConfig.PRODUCTS, key = "#productId")
     public boolean deleteProductById(Long productId) {
         ProductEntity product = getProductEntityOrThrow(productId);
         productRepository.delete(product);
         return true;
     }
 
+    @CacheEvict(cacheNames = CacheConfig.PRODUCTS, key = "#productId")
     public ProductDTO updatePartialProductById(Long productId, Map<String, Object> updates) {
         ProductEntity productEntity = getProductEntityOrThrow(productId);
         updates.forEach((fieldName, value) -> {

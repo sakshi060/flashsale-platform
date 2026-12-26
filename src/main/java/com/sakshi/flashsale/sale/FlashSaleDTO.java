@@ -1,5 +1,6 @@
 package com.sakshi.flashsale.sale;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -18,7 +19,9 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class FlashSaleDTO {
+public class FlashSaleDTO implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private Long id;
 

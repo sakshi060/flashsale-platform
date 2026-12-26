@@ -7,6 +7,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.sakshi.flashsale.aspect.LogExecutionTime;
+import com.sakshi.flashsale.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,8 @@ public class FlashSaleService {
         this.productRepository = productRepository;
     }
 
+    // A new sale must show up in the live list without waiting for the TTL
+    @CacheEvict(cacheNames = CacheConfig.LIVE_SALES, allEntries = true)
     @Transactional
     public FlashSaleDTO createFlashSale(FlashSaleDTO input) {
         ProductEntity product = productRepository.findById(input.getProductId())
@@ -63,7 +68,8 @@ public class FlashSaleService {
         return toDTO(inventory.getFlashSale(), inventory);
     }
 
-    @LogExecutionTime
+    // Display only: stock here may be up to 5s old; the order path always checks the DB atomically
+    @Cacheable(cacheNames = CacheConfig.LIVE_SALES, key = "'live'")
     @Transactional(readOnly = true)
     public List<FlashSaleDTO> getLiveFlashSales() {
         Instant now = Instant.now();
