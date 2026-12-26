@@ -20,3 +20,8 @@ auth:
     refresh-token-ttl: 7d
     max-per-user: 2
     cookie-secure: true
+
+rate-limit:
+  orders:
+    limit: 5          # requests allowed per user...
+    window: 10s       # ...in this window

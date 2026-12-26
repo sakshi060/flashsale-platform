@@ -2,10 +2,12 @@ package com.sakshi.flashsale.advice;
 
 import java.util.List;
 
+import com.sakshi.flashsale.ratelimit.RateLimitExceededException;
 import com.sakshi.flashsale.security.InvalidRefreshTokenException;
 import io.jsonwebtoken.JwtException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -173,6 +175,18 @@ public class GlobalExceptionHandler {
                 .message(exception.getMessage())
                 .build();
         return buildErrorResponseEntity(apiError);
+    }
+
+    // 429 with Retry-After, so well-behaved clients know when to come back
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<?>> handleRateLimit(RateLimitExceededException exception) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .message(exception.getMessage())
+                .build();
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.getRetryAfterSeconds()))
+                .<ApiResponse<?>>body(ApiResponse.failure(apiError));
     }
 
     private ResponseEntity<ApiResponse<?>> buildErrorResponseEntity(ApiError apiError) {
