@@ -30,3 +30,6 @@ jwt:
 auth:
   session:
     cookie-secure: false      # localhost is plain http
+
+notification:
+  simulated-delay: 2s     # dev only: pretend the email provider is slow

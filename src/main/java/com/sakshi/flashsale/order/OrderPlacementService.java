@@ -3,6 +3,7 @@ package com.sakshi.flashsale.order;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +21,16 @@ public class OrderPlacementService {
     private final OrderRepository orderRepository;
     private final InventoryRepository inventoryRepository;
     private final PurchaseAttemptService purchaseAttemptService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderPlacementService(OrderRepository orderRepository,
                                  InventoryRepository inventoryRepository,
-                                 PurchaseAttemptService purchaseAttemptService) {
+                                 PurchaseAttemptService purchaseAttemptService,
+                                 ApplicationEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.inventoryRepository = inventoryRepository;
         this.purchaseAttemptService = purchaseAttemptService;
+        this.eventPublisher = eventPublisher;
     }
 
     // One transaction: stock decrement, order row and success record commit or roll back together
@@ -68,6 +72,10 @@ public class OrderPlacementService {
         OrderEntity savedOrder = orderRepository.save(order);
 
         purchaseAttemptService.recordSuccess(request);
+
+        // Only announced here; listeners marked AFTER_COMMIT run once this transaction commits, never on rollback
+        eventPublisher.publishEvent(new OrderPlacedEvent(savedOrder.getId(), request.getUserId(),
+                sale.getId(), request.getQuantity(), total));
         return OrderDTO.from(savedOrder);
     }
 }
