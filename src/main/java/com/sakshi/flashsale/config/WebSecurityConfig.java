@@ -57,7 +57,7 @@ public class WebSecurityConfig {
                         // logout-all is not here on purpose: it needs a valid access token
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/flash-sales/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/flash-sales/**", "/api/v1/demo/**").permitAll()
                         // everything else needs a login; which permission is decided by @PreAuthorize on the method
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions

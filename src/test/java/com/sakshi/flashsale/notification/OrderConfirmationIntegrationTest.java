@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -15,7 +14,8 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,10 +56,11 @@ class OrderConfirmationIntegrationTest {
     private ConfirmationSender confirmationSender;
 
     @Test
-    void committedOrder_sendsOneConfirmation_onTheNotificationPool() {
-        AtomicReference<String> senderThread = new AtomicReference<>();
+    void committedOrder_sendsOneConfirmation_onTheNotificationPool() throws Exception {
+        // A future, not a plain variable: get() waits until the other thread has written the name
+        CompletableFuture<String> senderThread = new CompletableFuture<>();
         doAnswer(invocation -> {
-            senderThread.set(Thread.currentThread().getName());
+            senderThread.complete(Thread.currentThread().getName());
             return invocation.callRealMethod();
         }).when(confirmationSender).send(any());
 
@@ -67,10 +68,9 @@ class OrderConfirmationIntegrationTest {
         PlaceOrderResult result = orderService.placeOrder(
                 new PlaceOrderRequest(saleId, TestUsers.create(userRepository), 1), UUID.randomUUID().toString());
 
-        // Async: wait up to 5 s for the call instead of expecting it immediately
-        verify(confirmationSender, timeout(5_000))
-                .send(argThat(event -> event.orderId().equals(result.order().getId())));
-        assertThat(senderThread.get()).startsWith("notify-");          // not the caller's thread
+        // Blocks until the async send has run (or fails after 5 s), so the name is never read too early
+        assertThat(senderThread.get(5, TimeUnit.SECONDS)).startsWith("notify-");     // not the caller's thread
+        verify(confirmationSender).send(argThat(event -> event.orderId().equals(result.order().getId())));
     }
 
     @Test
