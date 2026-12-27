@@ -20,3 +20,18 @@ spring:
 
 server:
   port: 8080
+
+jwt:
+  access-token-ttl: 15m
+
+auth:
+  session:
+    refresh-token-ttl: 7d
+    max-per-user: 2
+    cookie-secure: true
+    cleanup-cron: "0 5 * * * *"     # every hour at minute 5 (sec min hour day month weekday)
+
+rate-limit:
+  orders:
+    limit: 5          # requests allowed per user...
+    window: 10s       # ...in this window
