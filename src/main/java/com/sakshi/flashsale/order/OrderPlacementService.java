@@ -7,7 +7,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sakshi.flashsale.exceptions.ConflictException;
 import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
 import com.sakshi.flashsale.sale.FlashSaleEntity;
 import com.sakshi.flashsale.sale.FlashSaleService;
@@ -42,13 +41,13 @@ public class OrderPlacementService {
         FlashSaleEntity sale = inventory.getFlashSale();
 
         if (FlashSaleService.statusAt(sale, Instant.now()) != SaleStatus.LIVE) {
-            throw new ConflictException("Flash sale is not live");
+            throw new OrderRejectedException(RejectionReason.NOT_LIVE, "Flash sale is not live");
         }
 
         // Atomic check-and-decrement in the database; also locks this inventory row until commit
         int updatedRows = inventoryRepository.decrementStock(sale.getId(), request.getQuantity());
         if (updatedRows == 0) {
-            throw new ConflictException("Not enough stock left");
+            throw new OrderRejectedException(RejectionReason.SOLD_OUT, "Not enough stock left");
         }
 
         // Re-checked under the row lock: catches a parallel retry that slipped past the early check.
@@ -62,7 +61,7 @@ public class OrderPlacementService {
         // If it fails, the rollback also puts the stock back.
         long alreadyBought = orderRepository.sumQuantityByFlashSaleIdAndUserId(sale.getId(), request.getUserId());
         if (alreadyBought + request.getQuantity() > sale.getPerUserLimit()) {
-            throw new ConflictException(
+            throw new OrderRejectedException(RejectionReason.USER_LIMIT,
                     "Per-user limit is " + sale.getPerUserLimit() + ", already bought " + alreadyBought);
         }
 

@@ -35,3 +35,13 @@ rate-limit:
   orders:
     limit: 5          # requests allowed per user...
     window: 10s       # ...in this window
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true      # buckets so Prometheus can compute p95/p99 across pods

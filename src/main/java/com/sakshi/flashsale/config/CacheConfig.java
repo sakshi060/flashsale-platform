@@ -29,7 +29,9 @@ public class CacheConfig implements CachingConfigurer {
 
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaults)
+                .withCacheConfiguration(PRODUCTS, defaults)                                     // created at start-up, so metrics see it
                 .withCacheConfiguration(LIVE_SALES, defaults.entryTtl(Duration.ofSeconds(5)))   // shows stock, keep it fresh
+                .enableStatistics()                                                              // hits and misses for cache_gets_total
                 .build();
     }
 

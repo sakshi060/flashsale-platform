@@ -33,6 +33,9 @@ class OrderServiceTest {
     private OrderPlacementService orderPlacementService;
 
     @Mock
+    private OrderMetrics orderMetrics;
+
+    @Mock
     private PurchaseAttemptService purchaseAttemptService;
 
     @Mock

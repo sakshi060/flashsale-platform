@@ -13,6 +13,8 @@ spring:
       password: ${REDIS_PASSWORD:}
 
 management:
+  server:
+    port: 8081          # metrics on an internal port the public load balancer never routes to
   endpoint:
     health:
       show-details: never

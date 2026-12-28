@@ -53,7 +53,8 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // first matching rule wins, so specific rules go first
                         .requestMatchers(PUBLIC_DOCS).permitAll()
-                        .requestMatchers("/actuator/health/**", "/error").permitAll()
+                        // prometheus: no login, protected by network (internal management port in prod)
+                        .requestMatchers("/actuator/health/**", "/actuator/prometheus", "/error").permitAll()
                         // logout-all is not here on purpose: it needs a valid access token
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
