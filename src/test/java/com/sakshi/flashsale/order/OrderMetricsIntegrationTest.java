@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -33,6 +34,7 @@ import io.micrometer.core.instrument.Timer;
 // The registry is shared by every test in this context, so each test compares counts before and after
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureMetrics       // tests turn metrics export off by default; this brings the Prometheus registry back
 @Import(TestcontainersConfiguration.class)
 class OrderMetricsIntegrationTest {
 
