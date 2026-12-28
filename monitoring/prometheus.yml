@@ -1,0 +1,9 @@
+# Prometheus reads our app every 15 seconds and keeps every number with its time
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: flashsale
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]   # the app running on the WSL host, seen from inside the container

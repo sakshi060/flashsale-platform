@@ -20,6 +20,14 @@ management:
     web:
       exposure:
         include: health,info,prometheus,metrics
+  tracing:
+    sampling:
+      probability: 1.0      # dev: trace every request so each one shows up in Jaeger
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces   # Jaeger's OTLP HTTP port
   endpoint:
     health:
       show-details: always

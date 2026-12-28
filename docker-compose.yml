@@ -27,5 +27,32 @@ services:
       interval: 5s
       retries: 5
 
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: flashsale-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the container reach the app running on the host
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: flashsale-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro   # datasource created at start-up
+    depends_on:
+      - prometheus
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    container_name: flashsale-jaeger
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4318:4318"     # OTLP over HTTP: the app sends spans here
+
 volumes:
   pgdata:

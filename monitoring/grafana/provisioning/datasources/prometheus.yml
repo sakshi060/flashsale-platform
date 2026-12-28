@@ -1,0 +1,8 @@
+# Grafana starts already connected to Prometheus: no clicking through setup screens
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090     # the compose service name works as a hostname inside Docker's network
+    isDefault: true
