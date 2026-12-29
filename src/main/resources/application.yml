@@ -17,6 +17,19 @@ spring:
   threads:
     virtual:
       enabled: true        # Tomcat runs each request on a virtual thread; our notify- pool stays bounded platform threads
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all                     # the broker confirms only after the message is safely stored
+      properties:
+        enable.idempotence: true    # a producer retry never writes the same message twice
+        max.block.ms: 5000          # Kafka down: fail the send in 5 s instead of blocking the poller for 60 s
+    consumer:
+      auto-offset-reset: earliest   # a brand-new consumer group starts from the oldest message, not only new ones
+    template:
+      observation-enabled: true     # puts the trace id into message headers
+    listener:
+      observation-enabled: true     # continues that trace in the consumer
 
 server:
   port: 8080
@@ -35,6 +48,9 @@ rate-limit:
   orders:
     limit: 5          # requests allowed per user...
     window: 10s       # ...in this window
+
+outbox:
+  poll-interval-ms: 1000      # how often unsent events are picked up and sent to Kafka
 
 management:
   endpoints:

@@ -1,12 +1,10 @@
 package com.sakshi.flashsale.notification;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -14,28 +12,32 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import com.sakshi.flashsale.TestUsers;
 import com.sakshi.flashsale.TestcontainersConfiguration;
 import com.sakshi.flashsale.exceptions.ConflictException;
+import com.sakshi.flashsale.order.OrderPlacedEvent;
 import com.sakshi.flashsale.order.OrderService;
 import com.sakshi.flashsale.order.PlaceOrderRequest;
 import com.sakshi.flashsale.order.PlaceOrderResult;
+import com.sakshi.flashsale.outbox.KafkaTopics;
 import com.sakshi.flashsale.product.ProductEntity;
 import com.sakshi.flashsale.product.ProductRepository;
 import com.sakshi.flashsale.sale.FlashSaleDTO;
 import com.sakshi.flashsale.sale.FlashSaleService;
 import com.sakshi.flashsale.user.UserRepository;
 
-// Real transactions and the real thread pool; the sender is a spy so we can see when, where and how often it runs
+import tools.jackson.databind.json.JsonMapper;
+
+// The whole road with real Postgres and real Kafka: order -> outbox row -> publisher -> topic -> consumer -> sender
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class OrderConfirmationIntegrationTest {
@@ -52,37 +54,35 @@ class OrderConfirmationIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
     @MockitoSpyBean
     private ConfirmationSender confirmationSender;
 
     @Test
-    void committedOrder_sendsOneConfirmation_onTheNotificationPool() throws Exception {
-        // A future, not a plain variable: get() waits until the other thread has written the name
-        CompletableFuture<String> senderThread = new CompletableFuture<>();
-        doAnswer(invocation -> {
-            senderThread.complete(Thread.currentThread().getName());
-            return invocation.callRealMethod();
-        }).when(confirmationSender).send(any());
-
+    void committedOrder_reachesTheSender_throughOutboxAndKafka() {
         Long saleId = createSale(Instant.now().minus(Duration.ofMinutes(5)));
         PlaceOrderResult result = orderService.placeOrder(
                 new PlaceOrderRequest(saleId, TestUsers.create(userRepository), 1), UUID.randomUUID().toString());
+        Long orderId = result.order().getId();
 
-        // Blocks until the async send has run (or fails after 5 s), so the name is never read too early
-        assertThat(senderThread.get(5, TimeUnit.SECONDS)).startsWith("notify-");     // not the caller's thread
-        verify(confirmationSender).send(argThat(event -> event.orderId().equals(result.order().getId())));
+        // poller (1 s) + Kafka + consumer group join: allow up to 20 s
+        verify(confirmationSender, timeout(20_000)).send(argThat(event -> event.orderId().equals(orderId)));
     }
 
     @Test
-    void rolledBackOrder_sendsNothing() {
+    void rolledBackOrder_leavesNoEvent_soNothingIsSent() {
         Long saleId = createSale(Instant.now().plus(Duration.ofHours(1)));     // not live yet
 
         assertThatThrownBy(() -> orderService.placeOrder(
                 new PlaceOrderRequest(saleId, TestUsers.create(userRepository), 1), UUID.randomUUID().toString()))
                 .isInstanceOf(ConflictException.class);
 
-        // Give the pool time to (wrongly) run, then check it never did
-        verify(confirmationSender, after(1_000).never()).send(any());
+        verify(confirmationSender, after(5_000).never()).send(argThat(event -> event.flashSaleId().equals(saleId)));
     }
 
     @Test
@@ -91,10 +91,24 @@ class OrderConfirmationIntegrationTest {
         Long buyer = TestUsers.create(userRepository);
         String key = UUID.randomUUID().toString();
 
-        orderService.placeOrder(new PlaceOrderRequest(saleId, buyer, 1), key);
-        orderService.placeOrder(new PlaceOrderRequest(saleId, buyer, 1), key);     // idempotent replay
+        Long orderId = orderService.placeOrder(new PlaceOrderRequest(saleId, buyer, 1), key).order().getId();
+        orderService.placeOrder(new PlaceOrderRequest(saleId, buyer, 1), key);     // idempotent replay: no new event
 
-        verify(confirmationSender, after(1_500).times(1)).send(any());
+        verify(confirmationSender, timeout(20_000)).send(argThat(event -> event.orderId().equals(orderId)));
+        verify(confirmationSender, after(3_000).times(1)).send(argThat(event -> event.orderId().equals(orderId)));
+    }
+
+    @Test
+    void sameEventDeliveredTwice_isHandledOnce() throws Exception {
+        // What a publisher crash between "sent" and "marked published" looks like to the consumer
+        OrderPlacedEvent event = new OrderPlacedEvent(UUID.randomUUID(), 900_000L, 1L, 1L, 1, BigDecimal.ONE);
+        String payload = jsonMapper.writeValueAsString(event);
+
+        kafkaTemplate.send(KafkaTopics.ORDER_PLACED, "900000", payload).get(10, TimeUnit.SECONDS);
+        kafkaTemplate.send(KafkaTopics.ORDER_PLACED, "900000", payload).get(10, TimeUnit.SECONDS);
+
+        verify(confirmationSender, timeout(20_000)).send(argThat(e -> e.eventId().equals(event.eventId())));
+        verify(confirmationSender, after(3_000).times(1)).send(argThat(e -> e.eventId().equals(event.eventId())));
     }
 
     private Long createSale(Instant start) {

@@ -19,4 +19,11 @@ public class ObservabilityConfig {
             return true;    // everything else (orders, DB, Redis) is still observed
         };
     }
+
+    // The outbox poller runs every second; one trace per empty poll would flood Jaeger.
+    // Its Kafka sends are still traced, because they start their own observation.
+    @Bean
+    ObservationPredicate skipScheduledTaskRuns() {
+        return (name, context) -> !"tasks.scheduled.execution".equals(name);
+    }
 }

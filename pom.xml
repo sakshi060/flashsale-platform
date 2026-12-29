@@ -110,6 +110,11 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-kafka</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
@@ -173,6 +178,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-opentelemetry</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-kafka</artifactId>
+		</dependency>
 
 	</dependencies>
 
@@ -183,7 +192,7 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<argLine>@{argLine} -Duser.timezone=UTC</argLine>
-					<!-- Spring contexts drain thread pools on shutdown; 30 s (the default) cuts that off and corrupts jacoco.exec -->
+					<!-- Safety margin for the JaCoCo coverage dump at JVM exit; 30 s (the default) cut it off and corrupted jacoco.exec -->
 					<forkedProcessExitTimeoutInSeconds>120</forkedProcessExitTimeoutInSeconds>
 				</configuration>
 			</plugin>

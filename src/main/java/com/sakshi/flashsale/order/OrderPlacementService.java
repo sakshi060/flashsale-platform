@@ -2,12 +2,13 @@ package com.sakshi.flashsale.order;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
+import com.sakshi.flashsale.outbox.OutboxService;
 import com.sakshi.flashsale.sale.FlashSaleEntity;
 import com.sakshi.flashsale.sale.FlashSaleService;
 import com.sakshi.flashsale.sale.InventoryEntity;
@@ -20,19 +21,19 @@ public class OrderPlacementService {
     private final OrderRepository orderRepository;
     private final InventoryRepository inventoryRepository;
     private final PurchaseAttemptService purchaseAttemptService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxService outboxService;
 
     public OrderPlacementService(OrderRepository orderRepository,
                                  InventoryRepository inventoryRepository,
                                  PurchaseAttemptService purchaseAttemptService,
-                                 ApplicationEventPublisher eventPublisher) {
+                                 OutboxService outboxService) {
         this.orderRepository = orderRepository;
         this.inventoryRepository = inventoryRepository;
         this.purchaseAttemptService = purchaseAttemptService;
-        this.eventPublisher = eventPublisher;
+        this.outboxService = outboxService;
     }
 
-    // One transaction: stock decrement, order row and success record commit or roll back together
+    // One transaction: stock decrement, order row, success record and outbox event commit or roll back together
     @Transactional
     public OrderDTO placeOrder(PlaceOrderRequest request, String idempotencyKey) {
         InventoryEntity inventory = inventoryRepository.findByFlashSaleId(request.getFlashSaleId())
@@ -72,8 +73,8 @@ public class OrderPlacementService {
 
         purchaseAttemptService.recordSuccess(request);
 
-        // Only announced here; listeners marked AFTER_COMMIT run once this transaction commits, never on rollback
-        eventPublisher.publishEvent(new OrderPlacedEvent(savedOrder.getId(), request.getUserId(),
+        // Written in THIS transaction: a rolled-back order leaves no event, a committed one can't lose it
+        outboxService.record(new OrderPlacedEvent(UUID.randomUUID(), savedOrder.getId(), request.getUserId(),
                 sale.getId(), request.getQuantity(), total));
         return OrderDTO.from(savedOrder);
     }

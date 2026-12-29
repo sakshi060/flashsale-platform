@@ -25,7 +25,7 @@ import com.sakshi.flashsale.product.ProductEntity;
 import com.sakshi.flashsale.sale.FlashSaleEntity;
 import com.sakshi.flashsale.sale.InventoryEntity;
 import com.sakshi.flashsale.sale.InventoryRepository;
-import org.springframework.context.ApplicationEventPublisher;
+import com.sakshi.flashsale.outbox.OutboxService;
 
 @ExtendWith(MockitoExtension.class)
 class OrderPlacementServiceTest {
@@ -42,7 +42,7 @@ class OrderPlacementServiceTest {
     private PurchaseAttemptService purchaseAttemptService;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private OutboxService outboxService;
 
     @InjectMocks
     private OrderPlacementService orderPlacementService;
