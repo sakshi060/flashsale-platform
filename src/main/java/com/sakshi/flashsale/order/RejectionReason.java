@@ -4,8 +4,10 @@ package com.sakshi.flashsale.order;
 public enum RejectionReason {
     NOT_LIVE,
     SOLD_OUT,
+    SOLD_OUT_AT_GATE,       // refused by Redis before the database was touched
     USER_LIMIT,
     KEY_REUSED;
+
 
     public String tag() {
         return name().toLowerCase();

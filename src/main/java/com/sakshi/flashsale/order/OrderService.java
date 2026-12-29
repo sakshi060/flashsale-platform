@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sakshi.flashsale.exceptions.ConflictException;
 import com.sakshi.flashsale.exceptions.ResourceNotFoundException;
+import com.sakshi.flashsale.stock.StockGate;
+import com.sakshi.flashsale.stock.StockReservation;
 import com.sakshi.flashsale.user.Permission;
 import com.sakshi.flashsale.user.UserEntity;
 
@@ -19,15 +21,18 @@ public class OrderService {
     private final PurchaseAttemptService purchaseAttemptService;
     private final OrderRepository orderRepository;
     private final OrderMetrics orderMetrics;
+    private final StockGate stockGate;
 
     public OrderService(OrderPlacementService orderPlacementService,
                         PurchaseAttemptService purchaseAttemptService,
                         OrderRepository orderRepository,
-                        OrderMetrics orderMetrics) {
+                        OrderMetrics orderMetrics,
+                        StockGate stockGate) {
         this.orderPlacementService = orderPlacementService;
         this.purchaseAttemptService = purchaseAttemptService;
         this.orderRepository = orderRepository;
         this.orderMetrics = orderMetrics;
+        this.stockGate = stockGate;
     }
 
     // Times every attempt and records how it ended; the order logic itself is in attemptOrder
@@ -63,16 +68,34 @@ public class OrderService {
             return replay(previous.get(), request);
         }
 
+        // The gate: most buyers in a sold-out rush stop here, before any connection, transaction or lock.
+        // Not written to purchase_attempts on purpose: 9,900 audit rows would put the load back on the DB.
+        StockReservation reservation = stockGate.reserve(request.getFlashSaleId(), request.getQuantity());
+        if (reservation == StockReservation.SOLD_OUT) {
+            throw new OrderRejectedException(RejectionReason.SOLD_OUT_AT_GATE, "Not enough stock left");
+        }
+
         try {
             return new PlaceOrderResult(orderPlacementService.placeOrder(request, idempotencyKey), false);
-        } catch (IdempotentReplayException exception) {
-            // Layer 2 fired: a parallel retry won; return its order
-            OrderEntity existing = orderRepository.findWithSaleById(exception.getOrderId()).orElseThrow();
-            return replay(existing, request);
-        } catch (ConflictException | ResourceNotFoundException exception) {
-            purchaseAttemptService.recordRejection(request, exception.getMessage());
-            throw exception;
+        } catch (RuntimeException exception) {
+            // The DB transaction rolled back, so the units the gate held must go back too
+            if (reservation == StockReservation.RESERVED) {
+                stockGate.release(request.getFlashSaleId(), request.getQuantity());
+            }
+            return handleFailure(exception, request);
         }
+    }
+
+    private PlaceOrderResult handleFailure(RuntimeException exception, PlaceOrderRequest request) {
+        if (exception instanceof IdempotentReplayException replay) {
+            // Layer 2 fired: a parallel retry won; return its order
+            OrderEntity existing = orderRepository.findWithSaleById(replay.getOrderId()).orElseThrow();
+            return replay(existing, request);
+        }
+        if (exception instanceof ConflictException || exception instanceof ResourceNotFoundException) {
+            purchaseAttemptService.recordRejection(request, exception.getMessage());
+        }
+        throw exception;
     }
 
     // Owners see their own orders, ORDER_READ_ANY sees all; anyone else gets 404, so ids can't be probed

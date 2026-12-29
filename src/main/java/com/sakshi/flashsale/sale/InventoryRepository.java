@@ -1,5 +1,6 @@
 package com.sakshi.flashsale.sale;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,10 @@ public interface InventoryRepository extends JpaRepository<InventoryEntity, Long
     Optional<InventoryEntity> findByFlashSaleId(Long flashSaleId);
 
     List<InventoryEntity> findByFlashSaleIdIn(Collection<Long> flashSaleIds);
+
+    // Inventory of sales that are live right now, with the sale loaded in the same query
+    @Query("select i from InventoryEntity i join fetch i.flashSale s where s.startTime <= :now and s.endTime > :now")
+    List<InventoryEntity> findLive(@Param("now") Instant now);
 
     // Atomic check-and-decrement; returns 1 if stock was taken, 0 if not enough was left
     @Modifying

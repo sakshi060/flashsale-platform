@@ -52,6 +52,10 @@ rate-limit:
 outbox:
   poll-interval-ms: 1000      # how often unsent events are picked up and sent to Kafka
 
+stock-gate:
+  enabled: true                     # false = every order goes to the database (for load-test comparison)
+  reconcile-interval-ms: 30000      # how often Redis copies are reset to the database numbers
+
 management:
   endpoints:
     web:

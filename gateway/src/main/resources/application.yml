@@ -12,6 +12,10 @@ spring:
       port: 6379
       timeout: 500ms              # Redis slow or down: give up fast, the limiter then lets the request through
   cloud:
+    circuitbreaker:
+      bulkhead:
+        resilience4j:
+          enabled: false          # default bulkhead allowed only 25 calls at once; the rate limiter already guards overload
     gateway:
       server:
         webflux:
@@ -31,7 +35,8 @@ spring:
                     redis-rate-limiter.burstCapacity: 20     # bucket size: short bursts allowed
                     redis-rate-limiter.requestedTokens: 1    # cost of one request
                     key-resolver: "#{@userOrIpKeyResolver}"
-                # 2. Circuit breaker: stop calling a failing app, answer from the fallback instead
+                # 2. Circuit breaker: stop calling a failing app, answer from the fallback instead.
+                #    Its thresholds and the 5 s time limit are set in ResilienceConfig.
                 - name: CircuitBreaker
                   args:
                     name: flashsaleApi
@@ -48,21 +53,6 @@ spring:
                       maxBackoff: 500ms
                       factor: 2
                       basedOnPreviousValue: false
-
-resilience4j:
-  circuitbreaker:
-    instances:
-      flashsaleApi:
-        sliding-window-size: 20                       # judge the last 20 calls
-        minimum-number-of-calls: 10                   # no verdict on fewer than 10
-        failure-rate-threshold: 50                    # 50% failed: open the circuit
-        wait-duration-in-open-state: 10s              # rest period before trying again
-        permitted-number-of-calls-in-half-open-state: 3
-        automatic-transition-from-open-to-half-open-enabled: true
-  timelimiter:
-    instances:
-      flashsaleApi:
-        timeout-duration: 5s                          # matches response-timeout above
 
 jwt:
   secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-bytes!}   # must equal the app's secret
