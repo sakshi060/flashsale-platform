@@ -60,6 +60,15 @@ class GatewaySecurityTest {
                 .expectStatus().value(status -> assertThat(status).isNotEqualTo(401));
     }
 
+    @Test
+    void appDown_answersFromTheFallback_withRetryAfter() {
+        // the app is not running in this test, so the circuit breaker's fallback must answer
+        client.get().uri("/api/v1/flash-sales/live").exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().valueEquals("Retry-After", "10")
+                .expectBody().jsonPath("$.error.status").isEqualTo("503 SERVICE_UNAVAILABLE");
+    }
+
     // Signs a token the same way the app does: HS256, subject = user id, short expiry
     private static String token(String secret) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()

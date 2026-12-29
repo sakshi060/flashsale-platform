@@ -29,6 +29,7 @@ public class GatewaySecurityConfig {
                 .authorizeExchange(exchange -> exchange
                         // same public paths as the app; the app stays the final judge
                         .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .pathMatchers("/fallback/**", "/actuator/circuitbreakers").permitAll()   // dev visibility; prod keeps actuator internal
                         .pathMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
