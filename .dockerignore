@@ -1,0 +1,8 @@
+# Keep the build context small and free of local junk and secrets
+target/
+gateway/target/
+.git/
+.idea/
+*.iml
+*.log
+.env

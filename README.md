@@ -1,3 +1,4 @@
+![CI](https://github.com/sakshi060/flashsale-platform/actions/workflows/ci.yml/badge.svg?branch=feat/stage1-foundation)
 # Flash Sale Platform
 
 A high-concurrency flash sale backend built with Spring Boot 4 and PostgreSQL.

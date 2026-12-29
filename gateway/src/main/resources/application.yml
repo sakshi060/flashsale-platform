@@ -24,7 +24,7 @@ spring:
             response-timeout: 5s        # app silent for 5 s: give up instead of piling up waiting requests
           routes:
             - id: flashsale-api
-              uri: http://localhost:8080          # where the app runs
+              uri: ${APP_URI:http://localhost:8080}       # where the app runs; compose sets APP_URI=http://app:8080         # where the app runs
               predicates:
                 - Path=/api/**                    # every API call goes to the app
               filters:
