@@ -1,0 +1,38 @@
+server:
+  port: 8000          # clients call the gateway; the app stays on 8080 behind it
+
+spring:
+  application:
+    name: flashsale-gateway
+  reactor:
+    context-propagation: auto     # keeps the trace id while Reactor hops between threads
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: flashsale-api
+              uri: http://localhost:8080          # where the app runs
+              predicates:
+                - Path=/api/**                    # every API call goes to the app
+
+jwt:
+  secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-bytes!}   # must equal the app's secret
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  tracing:
+    sampling:
+      probability: 1.0      # dev: trace everything; prod sets MANAGEMENT_TRACING_SAMPLING_PROBABILITY=0.1
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces   # same Jaeger as the app
+  otlp:
+    metrics:
+      export:
+        enabled: false      # traces only over OTLP

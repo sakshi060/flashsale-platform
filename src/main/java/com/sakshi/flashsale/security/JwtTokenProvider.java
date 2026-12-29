@@ -36,7 +36,7 @@ public class JwtTokenProvider {
                 .claim("role", user.getRole().name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
-                .signWith(key)                            // HS256, chosen from the key size
+                .signWith(key, Jwts.SIG.HS256)            // pinned: the gateway verifies HS256 only                           // HS256, chosen from the key size
                 .compact();
     }
 

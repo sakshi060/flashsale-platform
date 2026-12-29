@@ -191,6 +191,12 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>0.8.13</version>
+				<configuration>
+					<!-- Coverage only for our code; instrumenting Spring, Hibernate, Lettuce etc. made the exit dump take minutes -->
+					<includes>
+						<include>com/sakshi/flashsale/**</include>
+					</includes>
+				</configuration>
 				<executions>
 					<execution>
 						<id>prepare-agent</id>
